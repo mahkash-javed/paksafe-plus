@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PakSafe+ — Smarter Detection. Safer Decisions.</title>
+<meta name="description" content="PakSafe+ checks suspicious links, QR codes, messages and files before you click, open or pay. Student prototype — works fully offline.">
+<meta name="theme-color" content="#0a1f44">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="assets/icon-192.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <img class="logo" src="assets/icon-192.png" alt="PakSafe+ logo">
+    <div>
+      <h1>PakSafe<span>+</span></h1>
+      <p>Smarter Detection. Safer Decisions.</p>
+      <p class="byline">Multi-Channel Threat Detection &amp; Prevention System &middot; Information Security &middot; Mahkash Javed</p>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- Tabs -->
+  <div class="tabs" role="tablist">
+    <button class="active" data-tab="url" role="tab">🔗 URL Scanner</button>
+    <button data-tab="qr" role="tab">📷 QR Scanner</button>
+    <button data-tab="msg" role="tab">✉️ Message Analyzer</button>
+    <button data-tab="file" role="tab">📁 File Check</button>
+    <button data-tab="history" role="tab">🕘 History</button>
+  </div>
+
+  <!-- ============ URL SCANNER ============ -->
+  <section class="card" id="tab-url">
+    <h2>URL Scanner</h2>
+    <p class="hint">Paste a suspicious link. PakSafe+ checks it locally — no data leaves your device.</p>
+    <label for="url-input">Website link</label>
+    <input type="url" id="url-input" placeholder="https://example.com/login" autocomplete="off">
+    <div class="example-row">
+      <small>Try an example:</small><br>
+      <button class="ghost" data-demo-url="safe">✅ Safe example — google.com</button>
+      <button class="ghost" data-demo-url="bad">⚠️ Suspicious example — fake JazzCash prize link</button>
+    </div>
+    <button class="primary" id="url-scan-btn">Scan URL</button>
+    <label style="margin-top:14px"><input type="checkbox" id="url-redirect-check"> Also try to follow redirects (may be blocked by the browser — that is normal)</label>
+    <div class="result" id="url-result"></div>
+  </section>
+
+  <!-- ============ QR SCANNER ============ -->
+  <section class="card" id="tab-qr" hidden>
+    <h2>QR Code Scanner</h2>
+    <p class="hint">Scan a QR code with your camera, or upload a photo of one. The link inside is checked with the URL Scanner.</p>
+    <button class="primary" id="qr-camera-btn">📷 Start camera scan</button>
+    <button class="ghost" id="qr-camera-stop" hidden>Stop camera</button>
+    <video id="qr-video" playsinline muted></video>
+    <p id="qr-camera-status" class="hint"></p>
+    <label for="qr-file">Or upload a QR code image</label>
+    <input type="file" id="qr-file" accept="image/*">
+    <img id="qr-preview" class="qr-preview" alt="" hidden>
+    <div class="example-row">
+      <small>Try an example:</small><br>
+      <button class="ghost" data-demo-qr="safe">✅ Safe QR — google.com</button>
+      <button class="ghost" data-demo-qr="bad">⚠️ Suspicious QR — fake JazzCash prize link</button>
+    </div>
+    <div class="result" id="qr-result"></div>
+  </section>
+
+  <!-- ============ MESSAGE ANALYZER ============ -->
+  <section class="card" id="tab-msg" hidden>
+    <h2>Message &amp; Email Analyzer</h2>
+    <p class="hint">Paste a suspicious SMS, WhatsApp message or email. Works in English and Roman Urdu. Any link inside is also checked.</p>
+    <label for="msg-input">Message / email text</label>
+    <textarea id="msg-input" placeholder="Paste the message here…"></textarea>
+    <div class="example-row">
+      <small>Try an example:</small><br>
+      <button class="ghost" data-demo-msg="scam">⚠️ Roman Urdu prize + OTP scam</button>
+      <button class="ghost" data-demo-msg="bec">⚠️ BEC email — “boss” urgent payment</button>
+      <button class="ghost" data-demo-msg="safe">✅ Safe message — meeting reminder</button>
+    </div>
+    <button class="primary" id="msg-scan-btn">Analyze Message</button>
+    <div class="result" id="msg-result"></div>
+  </section>
+
+  <!-- ============ FILE CHECK ============ -->
+  <section class="card" id="tab-file" hidden>
+    <h2>Malicious File Check</h2>
+    <p class="hint">Check a file before you open it. The file is <b>never executed</b> — PakSafe+ only reads its name, size, hash and (for small text files) its contents.</p>
+    <label for="file-input">Choose a file</label>
+    <input type="file" id="file-input">
+    <div class="example-row">
+      <small>Try an example:</small><br>
+      <button class="ghost" data-demo-file="double">⚠️ Double extension — invoice.pdf.exe</button>
+      <button class="ghost" data-demo-file="apk">⚠️ APK file — parcel-app.apk</button>
+      <button class="ghost" data-demo-file="safe">✅ Safe file — photo.jpg</button>
+    </div>
+    <button class="primary" id="file-scan-btn">Check File</button>
+    <div class="result" id="file-result"></div>
+  </section>
+
+  <!-- ============ HISTORY ============ -->
+  <section class="card" id="tab-history" hidden>
+    <h2>Scan History</h2>
+    <p class="hint">Your recent scans, saved only on this device (localStorage). Tap an item to see it again.</p>
+    <div id="history-list"></div>
+    <button class="danger" id="history-clear">Clear history</button>
+  </section>
+
+  <!-- ============ SETTINGS ============ -->
+  <section class="card settings">
+    <h2>Threat-intelligence keys (optional)</h2>
+    <p class="hint">Without keys, PakSafe+ uses local analysis only — that is the default and it works fully offline. Paste a key to enable live lookups (future step — not required for the prototype).</p>
+    <label for="key-gsb">Google Safe Browsing API key</label>
+    <input type="text" id="key-gsb" placeholder="Not configured — local analysis only" autocomplete="off">
+    <label for="key-vt">VirusTotal API key</label>
+    <input type="text" id="key-vt" placeholder="Not configured — local analysis only" autocomplete="off">
+    <button class="ghost" id="keys-save">Save keys on this device</button>
+    <span id="keys-status" class="hint"></span>
+  </section>
+</main>
+
+<footer>
+  <h3>Honest limits — read before the viva</h3>
+  <ul>
+    <li>A risk score is an <b>assessment</b>, not proof that something is safe or malicious.</li>
+    <li>WhatsApp, Messenger and Instagram chats are end-to-end encrypted — no app can auto-monitor them. Use <b>Share to PakSafe</b> from those apps instead. Auto-monitoring is Future Work.</li>
+    <li>Threat-intelligence lookups (Google Safe Browsing, VirusTotal, PhishTank, urlscan.io, AbuseIPDB) need API keys — see Settings above. Without a key, only local analysis runs.</li>
+    <li>File checks are static only. A file is never run. A “Low risk” file is not a guarantee.</li>
+    <li>Report a scam: <a href="https://www.pta.gov.pk/" target="_blank" rel="noopener">PTA</a> (0800-55055) or <a href="https://www.fia.gov.pk/" target="_blank" rel="noopener">NCCIA / FIA Cybercrime</a>.</li>
+  </ul>
+  <p>PakSafe+ v1.0.0 — Information Security project by Mahkash Javed. Works offline. No account needed.</p>
+  <p><a href="tests.html">Run the built-in tests (38 checks)</a></p>
+</footer>
+
+<script src="vendor/jsQR.js"></script>
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

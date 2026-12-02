@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PakSafe+ — Built-in Tests</title>
+<link rel="stylesheet" href="styles.css">
+<style>
+  .test-pass { color: #15803d; font-weight: 700; }
+  .test-fail { color: #b91c1c; font-weight: 700; }
+  #test-results li { font-size: 14px; margin-bottom: 4px; }
+  #summary { font-size: 18px; font-weight: 700; }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <img class="logo" src="assets/icon-192.png" alt="PakSafe+ logo">
+    <div>
+      <h1>PakSafe<span>+</span> — Tests</h1>
+      <p>38 automated checks for the URL scanner, message analyzer, file checker and risk levels.</p>
+    </div>
+  </div>
+</header>
+<main>
+  <section class="card">
+    <p id="summary">Running…</p>
+    <ol id="test-results"></ol>
+    <p><a href="index.html">← Back to the app</a></p>
+    <p class="hint">Same test cases as <code>node run-tests.js</code>. Open this page from the app (localhost) or double-click it — it works from file:// too.</p>
+  </section>
+</main>
+<script src="engine.js"></script>
+<script src="tests.js"></script>
+<script>
+  (function () {
+    var out = PakSafeTests.runAll(PakSafe);
+    var summary = document.getElementById('summary');
+    summary.textContent = 'TOTAL: ' + out.total + '   PASSED: ' + out.passed + '   FAILED: ' + out.failed;
+    summary.style.color = out.failed === 0 ? '#15803d' : '#b91c1c';
+    var list = document.getElementById('test-results');
+    list.innerHTML = out.results.map(function (r) {
+      return '<li><span class="' + (r.pass ? 'test-pass' : 'test-fail') + '">' + (r.pass ? 'PASS' : 'FAIL') + '</span> #' + r.n + ' — ' +
+        r.name.replace(/</g, '&lt;') + (r.error ? ' [' + r.error.replace(/</g, '&lt;') + ']' : '') + '</li>';
+    }).join('');
+  })();
+</script>
+</body>
+</html>

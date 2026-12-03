@@ -7,6 +7,10 @@
      - in the browser (index.html / tests.html load it with <script>)
      - in Node.js (run-tests.js loads it with require) for automated tests
 
+   One exception: checkSafeBrowsing() does the live Google Safe Browsing
+   lookup, but it never calls fetch itself — the caller passes fetch in,
+   so the function stays testable with a mock fetch in Node.
+
    Scoring idea (simple and explainable):
      - Every suspicious sign adds points to a score from 0 to 100.
      - 0–29  = Low risk (green)    30–69 = Medium risk (amber)
@@ -554,6 +558,100 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* Google Safe Browsing live lookup (needs an API key)                 */
+  /* ------------------------------------------------------------------ */
+
+  // Checks one URL against Google's Safe Browsing database.
+  // fetchFn is passed in by the caller (the real fetch in the browser, a
+  // mock in tests) — this function never invents a result: it only reports
+  // what the API actually returned, and on ANY failure it says so and
+  // lets the caller fall back to local analysis.
+  // Always resolves (never rejects) with one of:
+  //   { ran: true,  state: 'flagged', flagged: true,  threatTypes: [...], detail: '...' }
+  //   { ran: true,  state: 'clean',   flagged: false, threatTypes: [],    detail: 'not flagged' }
+  //   { ran: false, state: 'failed',  error: '...' }
+  function checkSafeBrowsing(url, apiKey, fetchFn) {
+    var key = String(apiKey || '').trim();
+    var target = String(url || '').trim();
+    if (!key) return Promise.resolve({ ran: false, state: 'failed', error: 'No Google Safe Browsing key saved.' });
+    if (!target) return Promise.resolve({ ran: false, state: 'failed', error: 'No URL to check.' });
+    if (typeof fetchFn !== 'function') {
+      return Promise.resolve({ ran: false, state: 'failed', error: 'Lookup is not available here.' });
+    }
+    // The Lookup API method is threatMatches:find (the plain /threatMatches
+    // path does not exist — it answers 404). Verified live: a dummy key
+    // gets HTTP 400 "API key not valid", proving the endpoint is real.
+    var endpoint = 'https://safebrowsing.googleapis.com/v4/threatMatches:find?key=' + encodeURIComponent(key);
+    var body = {
+      client: { clientId: 'paksafe-plus', clientVersion: '1.0.0' },
+      threatInfo: {
+        threatTypes: ['MALWARE', 'SOCIAL_ENGINEERING', 'UNWANTED_SOFTWARE', 'POTENTIALLY_HARMFUL_APPLICATION'],
+        platformTypes: ['ANY_PLATFORM'],
+        threatEntryTypes: ['URL'],
+        threatEntries: [{ url: target }]
+      }
+    };
+    // The real fetch can hang on a bad network — give up after 10 seconds.
+    var fetchPromise = Promise.resolve().then(function () {
+      return fetchFn(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+    });
+    var timeoutPromise = new Promise(function (resolve) {
+      setTimeout(function () { resolve({ __timeout: true }); }, 10000);
+    });
+    return Promise.race([fetchPromise, timeoutPromise]).then(function (res) {
+      if (res && res.__timeout) {
+        return { ran: false, state: 'failed', error: 'Lookup timed out' };
+      }
+      if (!res || typeof res.json !== 'function') {
+        return { ran: false, state: 'failed', error: 'Unexpected lookup response.' };
+      }
+      if (!res.ok) {
+        return { ran: false, state: 'failed', error: 'Google Safe Browsing returned HTTP ' + res.status + ' — check the key.' };
+      }
+      return res.json().then(function (data) {
+        var matches = (data && data.matches) || [];
+        if (matches.length) {
+          var types = matches.map(function (m) { return m.threatType; }).filter(function (t) { return !!t; });
+          return { ran: true, state: 'flagged', flagged: true, threatTypes: types, detail: types.join(', ') };
+        }
+        return { ran: true, state: 'clean', flagged: false, threatTypes: [], detail: 'not flagged' };
+      }).catch(function () {
+        return { ran: false, state: 'failed', error: 'Could not read the lookup response.' };
+      });
+    }).catch(function (err) {
+      return { ran: false, state: 'failed', error: 'Network error (' + (err && err.message ? err.message : 'no connection') + ')' };
+    });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Share Target: read what was shared to the app on launch             */
+  /* ------------------------------------------------------------------ */
+
+  // Parses the address-bar query after a share (or a plain link) opens
+  // the app. Returns what to do, or null when nothing was shared:
+  //   { kind: 'url',  url }            — a link was shared
+  //   { kind: 'text', text, title }    — text was shared
+  //   { kind: 'file' }                 — a file was shared (the service
+  //                                       worker saved it in a cache;
+  //                                       the app reads it from there)
+  function parseShareTarget(search) {
+    var s = String(search || '');
+    if (!s) return null;
+    var params;
+    try { params = new URLSearchParams(s); } catch (e) { return null; }
+    if (params.get('shared') === 'file') return { kind: 'file' };
+    var url = params.get('url');
+    if (url) return { kind: 'url', url: url };
+    var text = params.get('text');
+    if (text) return { kind: 'text', text: text, title: params.get('title') || '' };
+    return null;
+  }
+
+  /* ------------------------------------------------------------------ */
   /* Public API                                                          */
   /* ------------------------------------------------------------------ */
 
@@ -566,6 +664,8 @@
     scoreToLevel: scoreToLevel,
     levenshtein: levenshtein,
     clampScore: clampScore,
+    checkSafeBrowsing: checkSafeBrowsing,
+    parseShareTarget: parseShareTarget,
     BRANDS: BRANDS,
     VERSION: '1.0.0'
   };

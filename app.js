@@ -4,7 +4,10 @@
    - Tabs, demo examples, result cards, history (localStorage)
    - QR camera (BarcodeDetector, jsQR fallback) + QR image upload
    - File SHA-256 (Web Crypto) + static file checks
-   - Share Target: ?text= / ?url= / ?title= in the address bar
+   - Share Target: ?text= / ?url= / ?title= in the address bar, and shared
+     files saved by the service worker (see loadSharedFile)
+   - Google Safe Browsing live lookup for URL scans (only when a key is
+     saved in Settings) — any failure falls back to local analysis
    - Optional redirect check (fetch) — honestly reports when the browser
      blocks it (CORS) instead of faking a result.
    ========================================================================== */
@@ -40,6 +43,25 @@
   /* ------------------------------------------------------------------ */
   function levelClass(level) { return level === 'High' ? 'high' : level === 'Medium' ? 'medium' : 'low'; }
 
+  // Threat-intelligence line shown at the bottom of every result card.
+  // For URL results it reports the Google Safe Browsing outcome; for
+  // message/file results it simply says local analysis only.
+  function gsbNoteHtml(r) {
+    if (r.type === 'url') {
+      var g = r.gsb || { state: 'not-configured' };
+      if (g.state === 'pending') return 'Google Safe Browsing: checking…';
+      if (g.state === 'flagged') {
+        return 'Google Safe Browsing: <b>flagged as ' + escapeHtml(g.detail || 'a known threat') + '</b>. ' +
+          'Treat this link as high risk even if the local score is low.';
+      }
+      if (g.state === 'clean') return 'Google Safe Browsing: not flagged in Google’s database.';
+      if (g.state === 'failed') return 'Google Safe Browsing lookup failed (' + escapeHtml(g.error || 'unknown error') + ') — local analysis only.';
+      return 'Google Safe Browsing: not configured — local analysis only. Add a key in Settings to enable live lookups.';
+    }
+    if (r.type === 'file') return 'Local analysis only. File hashes can be checked on the VirusTotal website (link above).';
+    return 'Local analysis only.';
+  }
+
   function renderResult(el, r) {
     if (!r.ok) {
       el.className = 'result show';
@@ -52,6 +74,7 @@
     }).join('');
     if (!items) items = '<li>No suspicious signs found in these checks.</li>';
     var extra = '';
+    if (r.type === 'file' && r.input) extra += '<p class="meta">Checked file: <b>' + escapeHtml(r.input) + '</b></p>';
     if (r.hostname) extra += '<p class="meta">Checked: <b>' + escapeHtml(r.hostname) + '</b> (' + escapeHtml(r.protocol || '') + ')</p>';
     if (r.urls && r.urls.length) {
       extra += '<p class="meta">Links found in the message:</p><ul>' + r.urls.map(function (u) {
@@ -74,8 +97,7 @@
       extra +
       '<ul>' + items + '</ul>' +
       '<div class="rec"><b>What to do:</b> ' + escapeHtml(r.recommendation) + '</div>' +
-      '<div class="note"><b>Threat intelligence:</b> ' +
-        (r.threatIntel === 'configured' ? 'live lookup ran.' : 'not configured — local analysis only. Add a key in Settings to enable live lookups.') +
+      '<div class="note gsb-note"><b>Threat intelligence:</b> ' + gsbNoteHtml(r) +
         '<br><b>Remember:</b> this is an assessment, not proof that something is safe or malicious.</div>' +
       '<p class="report-row">Think it is a scam? Report it: <a href="https://www.pta.gov.pk/" target="_blank" rel="noopener">PTA (0800-55055)</a> • ' +
       '<a href="https://www.fia.gov.pk/" target="_blank" rel="noopener">NCCIA / FIA Cybercrime</a></p>';
@@ -131,13 +153,49 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* Google Safe Browsing live lookup (URL scans only)                   */
+  /* ------------------------------------------------------------------ */
+  function getGsbKey() {
+    try { return (localStorage.getItem('paksafe_key_gsb') || '').trim(); } catch (e) { return ''; }
+  }
+
+  // Runs the live lookup for a URL result and updates only the
+  // threat-intelligence line of that result card. The local score is
+  // never changed by this — the lookup outcome is shown next to it.
+  function runGsbCheck(r, resultEl) {
+    if (!r.ok || r.type !== 'url') return;
+    var key = getGsbKey();
+    if (!key) return; // no key: the card already says "not configured"
+    if (typeof fetch !== 'function') {
+      r.gsb = { state: 'failed', error: 'Lookup is not available in this browser.' };
+      updateGsbNote(resultEl, r);
+      return;
+    }
+    PakSafe.checkSafeBrowsing(r.input, key, fetch).then(function (gsb) {
+      r.gsb = gsb;
+      updateGsbNote(resultEl, r);
+    });
+  }
+  function updateGsbNote(resultEl, r) {
+    var note = resultEl.querySelector('.gsb-note');
+    if (note) {
+      note.innerHTML = '<b>Threat intelligence:</b> ' + gsbNoteHtml(r) +
+        '<br><b>Remember:</b> this is an assessment, not proof that something is safe or malicious.';
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
   /* URL Scanner                                                         */
   /* ------------------------------------------------------------------ */
   function scanUrl() {
     var input = $('url-input').value;
     var r = PakSafe.analyzeUrl(input);
+    // Show the live-lookup state in the card right away; the real outcome
+    // replaces it when Google answers (or fails — see runGsbCheck).
+    if (r.ok) r.gsb = getGsbKey() ? { state: 'pending' } : { state: 'not-configured' };
     renderResult($('url-result'), r);
     recordHistory('url', 'URL', input, r);
+    if (r.ok) runGsbCheck(r, $('url-result'));
     if (r.ok && $('url-redirect-check').checked) checkRedirects(r.input, $('url-result'));
     return r;
   }
@@ -280,6 +338,7 @@
     var r;
     if (/^https?:\/\//i.test(text.trim())) {
       r = PakSafe.analyzeUrl(text.trim());
+      if (r.ok) r.gsb = getGsbKey() ? { state: 'pending' } : { state: 'not-configured' };
     } else {
       // QR content is not a link (e.g. plain text) — treat it as a message.
       r = PakSafe.analyzeMessage(text);
@@ -287,6 +346,7 @@
     }
     renderResult($('qr-result'), r);
     recordHistory('url', 'QR code', text, r);
+    if (r.ok && r.type === 'url') runGsbCheck(r, $('qr-result'));
   }
 
   document.querySelectorAll('[data-demo-qr]').forEach(function (btn) {
@@ -405,40 +465,72 @@
   });
 
   /* ------------------------------------------------------------------ */
-  /* Settings: optional threat-intel keys (stored on this device only)   */
+  /* Settings: Google Safe Browsing key (stored on this device only)    */
   /* ------------------------------------------------------------------ */
   function loadKeys() {
     try {
       $('key-gsb').value = localStorage.getItem('paksafe_key_gsb') || '';
-      $('key-vt').value = localStorage.getItem('paksafe_key_vt') || '';
     } catch (e) {}
   }
   $('keys-save').addEventListener('click', function () {
     try {
       localStorage.setItem('paksafe_key_gsb', $('key-gsb').value.trim());
-      localStorage.setItem('paksafe_key_vt', $('key-vt').value.trim());
       $('keys-status').textContent = 'Saved on this device.';
     } catch (e) { $('keys-status').textContent = 'Could not save (storage blocked).'; }
   });
   loadKeys();
 
   /* ------------------------------------------------------------------ */
-  /* Share Target: open with ?text= / ?url= / ?title=                   */
+  /* Share Target: links, text and files shared to the app on launch     */
   /* ------------------------------------------------------------------ */
   function handleShareTarget() {
-    var params = new URLSearchParams(window.location.search);
-    var url = params.get('url') || '';
-    var text = params.get('text') || '';
-    var title = params.get('title') || '';
-    if (url) {
+    var share = PakSafe.parseShareTarget(window.location.search);
+    if (!share) return;
+    if (share.kind === 'url') {
       showTab('url');
-      $('url-input').value = url;
+      $('url-input').value = share.url;
       scanUrl();
-    } else if (text) {
+    } else if (share.kind === 'text') {
       showTab('msg');
-      $('msg-input').value = (title ? title + '\n' : '') + text;
+      $('msg-input').value = (share.title ? share.title + '\n' : '') + share.text;
       scanMessage();
+    } else if (share.kind === 'file') {
+      loadSharedFile();
     }
+  }
+
+  // A shared file is saved by the service worker in a small cache
+  // ('paksafe-share-v1') when the share arrives. Read it back here and
+  // run the normal file check on it. Needs the installed app (the service
+  // worker only runs on localhost / HTTPS, not on file://).
+  function loadSharedFile() {
+    showTab('file');
+    var el = $('file-result');
+    el.className = 'result show';
+    el.innerHTML = '<p>Reading the shared file…</p>';
+    if (!('caches' in window)) {
+      el.innerHTML = '<p>Shared files need the installed app (localhost or HTTPS). Open PakSafe+ from the live link or run.bat and share the file again.</p>';
+      return;
+    }
+    caches.open('paksafe-share-v1').then(function (cache) {
+      return cache.match('shared-file');
+    }).then(function (resp) {
+      if (!resp) {
+        el.innerHTML = '<p>No shared file was found. Share a file to PakSafe+ again.</p>';
+        return null;
+      }
+      var name = 'shared-file';
+      try { name = decodeURIComponent(resp.headers.get('X-File-Name') || 'shared-file'); } catch (e) {}
+      return resp.blob().then(function (blob) { return { name: name, blob: blob }; });
+    }).then(function (found) {
+      if (!found) return;
+      var file = new File([found.blob], found.name, { type: found.blob.type || 'application/octet-stream' });
+      // Delete the saved copy so it is not scanned again on the next launch.
+      caches.open('paksafe-share-v1').then(function (cache) { cache.delete('shared-file'); }).catch(function () {});
+      scanFile(file);
+    }).catch(function () {
+      el.innerHTML = '<p>Could not read the shared file. Try sharing it again.</p>';
+    });
   }
 
   /* ------------------------------------------------------------------ */

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>PakSafe+ — Smarter Detection. Safer Decisions.</title>
-<meta name="description" content="PakSafe+ checks suspicious links, QR codes, messages and files before you click, open or pay. Student prototype — works fully offline.">
+<meta name="description" content="PakSafe+ checks suspicious links, QR codes, messages and files before you click, open or pay. Works fully offline.">
 <meta name="theme-color" content="#0a1f44">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="assets/icon-192.png">
@@ -36,7 +36,7 @@
   <!-- ============ URL SCANNER ============ -->
   <section class="card" id="tab-url">
     <h2>URL Scanner</h2>
-    <p class="hint">Paste a suspicious link. PakSafe+ checks it locally — no data leaves your device.</p>
+    <p class="hint">Paste a suspicious link. Without a key, PakSafe+ checks it locally — no data leaves your device. With a Google Safe Browsing key saved, the link is also checked against Google’s database.</p>
     <label for="url-input">Website link</label>
     <input type="url" id="url-input" placeholder="https://example.com/login" autocomplete="off">
     <div class="example-row">
@@ -110,28 +110,26 @@
 
   <!-- ============ SETTINGS ============ -->
   <section class="card settings">
-    <h2>Threat-intelligence keys (optional)</h2>
-    <p class="hint">Without keys, PakSafe+ uses local analysis only — that is the default and it works fully offline. Paste a key to enable live lookups (future step — not required for the prototype).</p>
+    <h2>Google Safe Browsing key (optional)</h2>
+    <p class="hint">Without a key, PakSafe+ uses local analysis only — that is the default and it works fully offline. Paste a Google Safe Browsing API key below to also check links against Google’s live database. The key is free — see the README for the exact steps.</p>
     <label for="key-gsb">Google Safe Browsing API key</label>
     <input type="text" id="key-gsb" placeholder="Not configured — local analysis only" autocomplete="off">
-    <label for="key-vt">VirusTotal API key</label>
-    <input type="text" id="key-vt" placeholder="Not configured — local analysis only" autocomplete="off">
-    <button class="ghost" id="keys-save">Save keys on this device</button>
+    <button class="ghost" id="keys-save">Save key on this device</button>
     <span id="keys-status" class="hint"></span>
   </section>
 </main>
 
 <footer>
-  <h3>Honest limits — read before the viva</h3>
+  <h3>Honest limits</h3>
   <ul>
     <li>A risk score is an <b>assessment</b>, not proof that something is safe or malicious.</li>
-    <li>WhatsApp, Messenger and Instagram chats are end-to-end encrypted — no app can auto-monitor them. Use <b>Share to PakSafe</b> from those apps instead. Auto-monitoring is Future Work.</li>
-    <li>Threat-intelligence lookups (Google Safe Browsing, VirusTotal, PhishTank, urlscan.io, AbuseIPDB) need API keys — see Settings above. Without a key, only local analysis runs.</li>
+    <li>WhatsApp, Messenger and Instagram chats are end-to-end encrypted — no app can auto-monitor them. Use <b>Share to PakSafe</b> from those apps instead.</li>
+    <li>Google Safe Browsing live lookups need an API key — see Settings above. Without a key, only local analysis runs. File hashes can be checked on the VirusTotal website (link shown with each file result).</li>
     <li>File checks are static only. A file is never run. A “Low risk” file is not a guarantee.</li>
     <li>Report a scam: <a href="https://www.pta.gov.pk/" target="_blank" rel="noopener">PTA</a> (0800-55055) or <a href="https://www.fia.gov.pk/" target="_blank" rel="noopener">NCCIA / FIA Cybercrime</a>.</li>
   </ul>
   <p>PakSafe+ v1.0.0 — Information Security project by Mahkash Javed. Works offline. No account needed.</p>
-  <p><a href="tests.html">Run the built-in tests (38 checks)</a></p>
+  <p><a href="tests.html">Run the built-in tests (46 checks)</a></p>
 </footer>
 
 <script src="vendor/jsQR.js"></script>

@@ -18,7 +18,7 @@
     <img class="logo" src="assets/icon-192.png" alt="PakSafe+ logo">
     <div>
       <h1>PakSafe<span>+</span> — Tests</h1>
-      <p>38 automated checks for the URL scanner, message analyzer, file checker and risk levels.</p>
+      <p>46 automated checks for the URL scanner, message analyzer, file checker, risk levels, Safe Browsing lookup and Share Target.</p>
     </div>
   </div>
 </header>
@@ -34,15 +34,17 @@
 <script src="tests.js"></script>
 <script>
   (function () {
-    var out = PakSafeTests.runAll(PakSafe);
-    var summary = document.getElementById('summary');
-    summary.textContent = 'TOTAL: ' + out.total + '   PASSED: ' + out.passed + '   FAILED: ' + out.failed;
-    summary.style.color = out.failed === 0 ? '#15803d' : '#b91c1c';
-    var list = document.getElementById('test-results');
-    list.innerHTML = out.results.map(function (r) {
-      return '<li><span class="' + (r.pass ? 'test-pass' : 'test-fail') + '">' + (r.pass ? 'PASS' : 'FAIL') + '</span> #' + r.n + ' — ' +
-        r.name.replace(/</g, '&lt;') + (r.error ? ' [' + r.error.replace(/</g, '&lt;') + ']' : '') + '</li>';
-    }).join('');
+    // runAll is async (some tests wait for a mock lookup) — wait for it.
+    PakSafeTests.runAll(PakSafe).then(function (out) {
+      var summary = document.getElementById('summary');
+      summary.textContent = 'TOTAL: ' + out.total + '   PASSED: ' + out.passed + '   FAILED: ' + out.failed;
+      summary.style.color = out.failed === 0 ? '#15803d' : '#b91c1c';
+      var list = document.getElementById('test-results');
+      list.innerHTML = out.results.map(function (r) {
+        return '<li><span class="' + (r.pass ? 'test-pass' : 'test-fail') + '">' + (r.pass ? 'PASS' : 'FAIL') + '</span> #' + r.n + ' — ' +
+          r.name.replace(/</g, '&lt;') + (r.error ? ' [' + r.error.replace(/</g, '&lt;') + ']' : '') + '</li>';
+      }).join('');
+    });
   })();
 </script>
 </body>

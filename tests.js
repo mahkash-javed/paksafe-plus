@@ -115,19 +115,88 @@
         return hits.length === 0; } },
     { name: 'File: PDF gets a caution note', run: function (P) {
         var r = P.analyzeFileMeta('document.pdf', 500000);
-        return r.ok && r.indicators.some(function (i) { return /PDF/i.test(i.text); }); } }
+        return r.ok && r.indicators.some(function (i) { return /PDF/i.test(i.text); }); } },
+
+    // ---- Google Safe Browsing live lookup (mock fetch — no real key) ----
+    { name: 'Safe Browsing: flagged URL is reported when the API returns a match', run: function (P) {
+        var seen = {};
+        function mockFetch(url, opts) {
+          seen.url = url; seen.body = JSON.parse(opts.body);
+          return Promise.resolve({
+            ok: true, status: 200,
+            json: function () { return Promise.resolve({ matches: [{ threatType: 'SOCIAL_ENGINEERING' }] }); }
+          });
+        }
+        return P.checkSafeBrowsing('http://jazzcash-prize-verify.example/login', 'DUMMY-KEY', mockFetch)
+          .then(function (res) {
+            return res.ran === true && res.state === 'flagged' && res.flagged === true &&
+              res.threatTypes.indexOf('SOCIAL_ENGINEERING') !== -1 &&
+              seen.url.indexOf('safebrowsing.googleapis.com/v4/threatMatches:find') !== -1 &&
+              seen.url.indexOf('DUMMY-KEY') !== -1 &&
+              seen.body.threatInfo.threatEntries[0].url === 'http://jazzcash-prize-verify.example/login';
+          }); } },
+    { name: 'Safe Browsing: clean URL is reported as not flagged', run: function (P) {
+        function mockFetch() {
+          return Promise.resolve({ ok: true, status: 200, json: function () { return Promise.resolve({}); } });
+        }
+        return P.checkSafeBrowsing('https://www.google.com', 'DUMMY-KEY', mockFetch)
+          .then(function (res) { return res.ran === true && res.state === 'clean' && res.flagged === false; }); } },
+    { name: 'Safe Browsing: failed lookup falls back — local analysis still works', run: function (P) {
+        function mockFetch() { return Promise.reject(new Error('network down')); }
+        return P.checkSafeBrowsing('http://jazzcash-prize-verify.example/login', 'DUMMY-KEY', mockFetch)
+          .then(function (res) {
+            var local = P.analyzeUrl('http://jazzcash-prize-verify.example/login');
+            return res.ran === false && res.state === 'failed' && typeof res.error === 'string' &&
+              local.ok === true && local.level === 'High';
+          }); } },
+    { name: 'Safe Browsing: bad key (HTTP 400) is reported as failed, not as clean', run: function (P) {
+        function mockFetch() {
+          return Promise.resolve({ ok: false, status: 400, json: function () { return Promise.resolve({ error: { message: 'API key not valid' } }); } });
+        }
+        return P.checkSafeBrowsing('https://www.google.com', 'BAD-KEY', mockFetch)
+          .then(function (res) { return res.ran === false && res.state === 'failed' && /400/.test(res.error); }); } },
+
+    // ---- Share Target launch parsing ----
+    { name: 'Share Target: ?url= is parsed as a link share', run: function (P) {
+        var s = P.parseShareTarget('?url=https%3A%2F%2Fexample.com%2Flogin');
+        return !!s && s.kind === 'url' && s.url === 'https://example.com/login'; } },
+    { name: 'Share Target: ?text= is parsed as a message share', run: function (P) {
+        var s = P.parseShareTarget('?text=hello+there&title=Note');
+        return !!s && s.kind === 'text' && s.text === 'hello there' && s.title === 'Note'; } },
+    { name: 'Share Target: ?shared=file is parsed as a file share', run: function (P) {
+        var s = P.parseShareTarget('?shared=file');
+        return !!s && s.kind === 'file'; } },
+    { name: 'Share Target: empty query returns null', run: function (P) {
+        return P.parseShareTarget('') === null && P.parseShareTarget('?foo=bar') === null; } }
   ];
 
+  // Runs every test, waiting for async ones (tests that return a Promise).
+  // Returns a Promise that resolves to the summary — both run-tests.js
+  // (Node) and tests.html (browser) wait for it before showing results.
   function runAll(PakSafe) {
-    var passed = 0, failed = [], results = [];
-    TESTS.forEach(function (t, idx) {
-      var ok = false, err = '';
-      try { ok = !!t.run(PakSafe); }
-      catch (e) { err = e && e.message ? e.message : String(e); }
-      results.push({ n: idx + 1, name: t.name, pass: ok, error: err });
-      if (ok) passed++; else failed.push(t.name + (err ? ' [' + err + ']' : ''));
+    var checks = TESTS.map(function (t, idx) {
+      var result;
+      try { result = t.run(PakSafe); }
+      catch (e) {
+        return Promise.resolve({ n: idx + 1, name: t.name, pass: false,
+          error: e && e.message ? e.message : String(e) });
+      }
+      return Promise.resolve(result).then(function (ok) {
+        return { n: idx + 1, name: t.name, pass: !!ok, error: '' };
+      }).catch(function (e) {
+        return { n: idx + 1, name: t.name, pass: false,
+          error: e && e.message ? e.message : String(e) };
+      });
     });
-    return { total: TESTS.length, passed: passed, failed: TESTS.length - passed, results: results, failedNames: failed };
+    return Promise.all(checks).then(function (results) {
+      var passed = results.filter(function (r) { return r.pass; }).length;
+      return {
+        total: results.length, passed: passed, failed: results.length - passed,
+        results: results,
+        failedNames: results.filter(function (r) { return !r.pass; })
+          .map(function (r) { return r.name + (r.error ? ' [' + r.error + ']' : ''); })
+      };
+    });
   }
 
   var api = { TESTS: TESTS, runAll: runAll };

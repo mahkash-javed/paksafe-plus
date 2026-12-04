@@ -69,8 +69,6 @@ Open the folder and double-click `index.html`. The app opens in your browser and
 
 **Live lookup (needs a free key — see below):** Google Safe Browsing. When a key is saved in Settings, every URL scan also checks Google's live database and the result card shows "flagged as …" / "not flagged" / "lookup failed". If the lookup fails for any reason, the card says so honestly and the local analysis still stands. The app never claims a live lookup ran unless Google actually answered.
 
-**VirusTotal:** its API does not accept requests directly from a browser, so there is no VirusTotal key field — file hashes can be checked on the VirusTotal website from the link shown with each file result (no key needed to search a hash).
-
 ## Get a free Google Safe Browsing key (about 10 minutes)
 
 The key is free (10,000 lookups per day, no billing needed, non-commercial use).
@@ -104,29 +102,11 @@ Automatic monitoring of WhatsApp/Messenger/Instagram is not on the roadmap — t
 
 ---
 
-## 2-minute demo (for the presentation)
-
-1. **URL:** click “⚠️ Suspicious example” → fake JazzCash prize link scores **High** with the reasons listed. Then click “✅ Safe example” → google.com scores **Low**.
-2. **QR:** click “⚠️ Suspicious QR” → the QR decodes to the same fake link and scores **High**.
-3. **Message:** click “⚠️ Roman Urdu prize + OTP scam” → High risk, category “Prize / lottery scam”. Then “✅ Safe message” → Low.
-4. **File:** click “⚠️ Double extension” → `invoice.pdf.exe` scores **High** (double extension + executable).
-5. Show **History** — all four scans are listed.
-
----
-
 ## Tests
 
 - **In the browser:** open `tests.html` — 46 checks, pass/fail shown on the page.
 - **In Node:** `node run-tests.js` — same 46 checks in the terminal, plus a wording check that keeps the product language professional.
 - Results are recorded in `TEST_LOG.md`.
-
-## Update the live site (after changing files)
-
-The live site is GitHub Pages (repo `mahkash-javed/paksafe-plus`, branch `main`).
-1. On GitHub, open the repo → **Add file → Upload files** → drag in the changed files (same folder structure as before — `index.html` at the root, `assets/`, `screenshots/`, `vendor/` as folders) → **Commit changes**. (Or re-upload the whole folder the same way.)
-2. Wait 1–3 minutes for GitHub Pages to rebuild, then open https://mahkash-javed.github.io/paksafe-plus/ and hard-refresh (Ctrl+Shift+R).
-3. **Reinstall the app on your phone and laptop** (uninstall the old installed app first, then install again from the live link) — the Share Target change only takes effect after a fresh install.
-4. **Retest:** scan the suspicious URL example (local score must still be High), save a test key and scan again (a wrong key must show "lookup failed", local score unchanged), share a link and a file from WhatsApp to PakSafe+ (both must open the right scanner).
 
 ## Files
 

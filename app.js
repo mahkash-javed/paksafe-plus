@@ -226,16 +226,6 @@
       });
   }
 
-  document.querySelectorAll('[data-demo-url]').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      var kind = btn.getAttribute('data-demo-url');
-      $('url-input').value = kind === 'safe'
-        ? 'https://www.google.com'
-        : 'http://jazzcash-prize-verify.example/login?account=suspend';
-      scanUrl();
-    });
-  });
-
   /* ------------------------------------------------------------------ */
   /* QR Scanner                                                          */
   /* ------------------------------------------------------------------ */
@@ -349,27 +339,6 @@
     if (r.ok && r.type === 'url') runGsbCheck(r, $('qr-result'));
   }
 
-  document.querySelectorAll('[data-demo-qr]').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      var kind = btn.getAttribute('data-demo-qr');
-      var src = kind === 'safe' ? 'assets/demo-qr-safe.png' : 'assets/demo-qr-suspicious.png';
-      var img = new Image();
-      img.onload = function () {
-        var preview = $('qr-preview');
-        preview.src = src; preview.hidden = false;
-        var canvas = document.createElement('canvas');
-        canvas.width = img.naturalWidth; canvas.height = img.naturalHeight;
-        canvas.getContext('2d').drawImage(img, 0, 0);
-        var text = decodeFromCanvas(canvas);
-        if (text) handleQrText(text);
-        else {
-          $('qr-result').className = 'result show';
-          $('qr-result').innerHTML = '<p>Demo QR could not be read in this browser. (jsQR is vendored locally — check that vendor/jsQR.js loaded.)</p>';
-        }
-      };
-      img.src = src;
-    });
-  });
 
   /* ------------------------------------------------------------------ */
   /* Message & Email Analyzer                                            */
@@ -383,17 +352,6 @@
   }
   $('msg-scan-btn').addEventListener('click', scanMessage);
 
-  var MSG_DEMOS = {
-    scam: 'Mubarak ho! Ap ne JazzCash prize jeeta hai. Foran is link par click karen aur apna OTP bataen: https://jazzcash-prize-verify.example/login',
-    bec: 'Dear Sir, I am the CEO. This is confidential, do not tell anyone. Please make an urgent payment to our new bank account today and send the invoice.',
-    safe: 'Hi, kal meeting 10 baje hai, file bhej do.'
-  };
-  document.querySelectorAll('[data-demo-msg]').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      $('msg-input').value = MSG_DEMOS[btn.getAttribute('data-demo-msg')] || '';
-      scanMessage();
-    });
-  });
 
   /* ------------------------------------------------------------------ */
   /* File Check                                                          */
@@ -454,15 +412,6 @@
   }
 
   $('file-scan-btn').addEventListener('click', function () { scanFile($('file-input').files[0]); });
-
-  document.querySelectorAll('[data-demo-file]').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      var kind = btn.getAttribute('data-demo-file');
-      var name = kind === 'double' ? 'invoice.pdf.exe' : kind === 'apk' ? 'parcel-app.apk' : 'photo.jpg';
-      var demoFile = new File(['demo'], name, { type: 'application/octet-stream' });
-      scanFile(demoFile);
-    });
-  });
 
   /* ------------------------------------------------------------------ */
   /* Settings: Google Safe Browsing key (stored on this device only)    */

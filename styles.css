@@ -87,8 +87,6 @@ button.danger {
   padding: 9px 14px; border: 1px solid var(--red); color: var(--red);
   background: #fff; border-radius: 8px; font-size: 13px; cursor: pointer;
 }
-.example-row { margin-top: 8px; }
-.example-row small { color: var(--muted); }
 
 /* ---------- result card ---------- */
 .result { display: none; }

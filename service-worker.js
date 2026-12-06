@@ -8,7 +8,7 @@
    app is opened — the app reads the file from that cache and runs the
    file check. Links and text are passed on as query parameters.
 */
-var CACHE_NAME = 'paksafe-plus-v2';
+var CACHE_NAME = 'paksafe-plus-v3';
 var SHARE_CACHE = 'paksafe-share-v1';
 var FILES_TO_CACHE = [
   './',
@@ -23,8 +23,6 @@ var FILES_TO_CACHE = [
   'favicon.ico',
   'assets/icon-192.png',
   'assets/icon-512.png',
-  'assets/demo-qr-safe.png',
-  'assets/demo-qr-suspicious.png'
 ];
 
 self.addEventListener('install', function (event) {
